@@ -24,7 +24,8 @@ export const authConfig: NextAuthConfig = {
         || pathname.startsWith("/api/admin/");
       const isStaticRoute = pathname === "/manifest.webmanifest" || pathname.startsWith("/icons/") || pathname.startsWith("/_next/");
       const isReceiptRoute = pathname.startsWith("/r/") || pathname.startsWith("/api/receipt/");
-      const isPublicRoute = isAuthRoute || isApiAuthRoute || isAdminRoute || pathname === "/" || isStaticRoute || isReceiptRoute;
+      const isCronRoute = pathname.startsWith("/api/cron/");
+      const isPublicRoute = isAuthRoute || isApiAuthRoute || isAdminRoute || pathname === "/" || isStaticRoute || isReceiptRoute || isCronRoute;
 
       if (isApiAuthRoute) return true;
       if (!isLoggedIn && !isPublicRoute) return false; // redirect to /login
