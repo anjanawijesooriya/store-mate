@@ -1,0 +1,59 @@
+name: Billing & Notification Crons
+
+on:
+  schedule:
+    # Low stock alert — daily at 2:30 AM UTC
+    - cron: "30 2 * * *"
+    # Credit reminders — daily at 3:00 AM UTC
+    - cron: "0 3 * * *"
+    # Daily summary — daily at 3:30 PM UTC
+    - cron: "30 15 * * *"
+    # Billing check (trial/active -> grace -> locked) — daily at 6:30 PM UTC
+    - cron: "30 18 * * *"
+  # Allow manual trigger from GitHub Actions UI
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "Which cron to run"
+        required: true
+        default: billing-check
+        type: choice
+        options: [low-stock, credit-reminders, daily-summary, billing-check]
+
+jobs:
+  run-cron:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Determine which job to run
+        id: job
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "path=${{ github.event.inputs.job }}" >> $GITHUB_OUTPUT
+          else
+            case "${{ github.event.schedule }}" in
+              "30 2 * * *") echo "path=low-stock" >> $GITHUB_OUTPUT ;;
+              "0 3 * * *") echo "path=credit-reminders" >> $GITHUB_OUTPUT ;;
+              "30 15 * * *") echo "path=daily-summary" >> $GITHUB_OUTPUT ;;
+              "30 18 * * *") echo "path=billing-check" >> $GITHUB_OUTPUT ;;
+            esac
+          fi
+
+      - name: Trigger cron endpoint
+        run: |
+          RESPONSE=$(curl -s -w "\n%{http_code}" \
+            "${{ secrets.APP_URL }}/api/cron/${{ steps.job.outputs.path }}" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}")
+
+          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | head -n-1)
+
+          echo "Job: ${{ steps.job.outputs.path }}"
+          echo "HTTP Status: $HTTP_CODE"
+          echo "Response: $BODY"
+
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "Cron job failed with status $HTTP_CODE"
+            exit 1
+          fi
+
+          echo "Cron job succeeded!"
